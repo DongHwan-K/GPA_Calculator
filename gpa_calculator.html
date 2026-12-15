@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>대학 학점 자동 계산기 | GPA Calculator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-slate-900 sm:text-lg">대학 학점 자동 계산기</h1>
+          <p class="text-xs text-slate-500">학기별 · 전공 · 교양 평점 실시간 계산</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Scale Toggle -->
+        <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium" role="group" aria-label="만점 기준 선택">
+          <button type="button" id="scale-45-btn" class="rounded-md px-2.5 py-1.5 transition">4.5 만점</button>
+          <button type="button" id="scale-43-btn" class="rounded-md px-2.5 py-1.5 transition">4.3 만점</button>
+        </div>
+
+        <button type="button" id="export-btn" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition hover:bg-slate-50">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          백업
+        </button>
+
+        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition hover:bg-slate-50">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          불러오기
+          <input type="file" id="import-input" accept="application/json" class="hidden" />
+        </label>
+
+        <button type="button" id="reset-all-btn" class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100">
+          초기화
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+    <!-- Overall Summary Cards -->
+    <section aria-label="전체 학점 요약" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <!-- Overall GPA -->
+      <div class="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-600 to-indigo-700 p-5 text-white shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-indigo-100">전체 누적 평점</span>
+          <span id="max-scale-badge" class="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">/ 4.50</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="total-gpa" class="tabular-nums text-3xl font-extrabold tracking-tight">0.00</span>
+          <span id="total-gpa-pct" class="text-xs text-indigo-100"></span>
+        </div>
+        <p id="total-credits-sub" class="mt-2 text-xs text-indigo-100">이수 0학점 (평점반영 0학점)</p>
+      </div>
+
+      <!-- Major GPA -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">전공 평점</span>
+          <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">전공</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="major-gpa" class="tabular-nums text-3xl font-extrabold tracking-tight text-slate-900">0.00</span>
+        </div>
+        <p id="major-credits-sub" class="mt-2 text-xs text-slate-500">전공 이수 0학점</p>
+      </div>
+
+      <!-- General Ed GPA -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">교양 평점</span>
+          <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">교양</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="gen-gpa" class="tabular-nums text-3xl font-extrabold tracking-tight text-slate-900">0.00</span>
+        </div>
+        <p id="gen-credits-sub" class="mt-2 text-xs text-slate-500">교양 이수 0학점</p>
+      </div>
+
+      <!-- Graduation Progress -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">졸업 이수학점 진행률</span>
+          <div class="flex items-center gap-1 text-xs text-slate-500">
+            <span>목표</span>
+            <input type="number" id="grad-goal-input" min="1" max="300" value="130" aria-label="졸업 목표 학점" class="w-14 rounded border border-slate-200 px-1.5 py-0.5 text-center text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <span id="earned-total-text" class="tabular-nums text-2xl font-extrabold text-slate-900">0 <span class="text-sm font-medium text-slate-500">/ 130 학점</span></span>
+          <span id="grad-percent-text" class="tabular-nums text-xs font-bold text-indigo-600">0%</span>
+        </div>
+        <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+          <div id="grad-progress-bar" class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Semester Selector Bar -->
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
+        <h2 class="text-sm font-bold text-slate-800">학기 선택</h2>
+        <div class="flex items-center gap-2">
+          <button type="button" id="add-semester-btn" class="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700">
+            + 학기 추가
+          </button>
+        </div>
+      </div>
+
+      <div id="semester-buttons" class="flex flex-wrap gap-2">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- Active Semester Editor & Chart Grid -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <!-- Left 2/3: Active Semester Course Table -->
+      <section class="rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-2">
+        <!-- Semester Header + Stats -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div class="flex items-center gap-3">
+            <h2 id="active-semester-title" class="text-base font-bold text-slate-900">1-1 학기</h2>
+            <span id="active-semester-badge" class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">평점 0.00</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <span>전공 <strong id="sem-major-gpa" class="tabular-nums text-slate-900">0.00</strong> (<span id="sem-major-cr">0</span>학점)</span>
+            <span class="text-slate-300">|</span>
+            <span>교양 <strong id="sem-gen-gpa" class="tabular-nums text-slate-900">0.00</strong> (<span id="sem-gen-cr">0</span>학점)</span>
+          </div>
+        </div>
+
+        <!-- Course Rows -->
+        <div class="p-4 sm:p-5">
+          <!-- Column Headers (Desktop) -->
+          <div class="mb-2 hidden grid-cols-12 gap-2 px-2 text-xs font-semibold text-slate-500 sm:grid">
+            <div class="col-span-5">과목명</div>
+            <div class="col-span-2">이수구분</div>
+            <div class="col-span-2">학점</div>
+            <div class="col-span-2">성적</div>
+            <div class="col-span-1 text-center">삭제</div>
+          </div>
+
+          <div id="course-list" class="space-y-2.5">
+            <!-- Rendered dynamically -->
+          </div>
+
+          <!-- Empty State -->
+          <div id="empty-course-state" class="hidden rounded-xl border border-dashed border-slate-200 py-10 text-center">
+            <p class="text-sm font-medium text-slate-500">이 학기에 등록된 과목이 없습니다.</p>
+            <p class="mt-1 text-xs text-slate-400">아래 버튼을 눌러 과목을 추가해보세요.</p>
+          </div>
+
+          <!-- Add Course & Quick Actions -->
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 pt-2">
+            <button type="button" id="add-course-btn" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.99]">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              과목 추가
+            </button>
+
+            <button type="button" id="clear-semester-btn" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50">
+              이 학기 비우기
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right 1/3: Trend Chart & Grade Table -->
+      <aside class="space-y-6">
+        <!-- GPA Trend Chart -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-800">학기별 평점 추이</h3>
+            <span class="text-[11px] text-slate-400">전체 vs 전공</span>
+          </div>
+          <div class="relative h-56">
+            <canvas id="gpa-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Category Credit Breakdown -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h3 class="mb-3 text-sm font-bold text-slate-800">이수구분별 학점 현황</h3>
+          <div class="space-y-3 text-xs">
+            <div>
+              <div class="mb-1 flex justify-between font-medium">
+                <span class="text-blue-700">전공</span>
+                <span id="breakdown-major" class="tabular-nums text-slate-700">0학점 · 평점 0.00</span>
+              </div>
+              <div class="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div id="bar-major" class="h-full rounded-full bg-blue-500 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="mb-1 flex justify-between font-medium">
+                <span class="text-emerald-700">교양</span>
+                <span id="breakdown-gen" class="tabular-nums text-slate-700">0학점 · 평점 0.00</span>
+              </div>
+              <div class="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div id="bar-gen" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="mb-1 flex justify-between font-medium">
+                <span class="text-slate-600">기타 (일선 등)</span>
+                <span id="breakdown-etc" class="tabular-nums text-slate-700">0학점 · 평점 0.00</span>
+              </div>
+              <div class="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div id="bar-etc" class="h-full rounded-full bg-slate-400 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grade Reference Card -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div class="mb-2 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-800">성적 환산 기준</h3>
+            <span id="ref-scale-label" class="text-xs font-semibold text-indigo-600">4.5 만점 기준</span>
+          </div>
+          <div id="grade-ref-grid" class="grid grid-cols-3 gap-1.5 text-center text-xs">
+            <!-- Rendered dynamically -->
+          </div>
+          <p class="mt-2.5 text-[11px] leading-relaxed text-slate-400">
+            * P(Pass)는 이수학점에 포함되지만 평점 계산에서는 제외됩니다. F는 평점에 0.0으로 반영됩니다.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Add Semester Modal -->
+  <div id="semester-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+      <h3 class="text-base font-bold text-slate-900">새 학기 추가</h3>
+      <p class="mt-1 text-xs text-slate-500">예: 5-1, 1-여름, 2-겨울 등 원하는 학기 이름을 입력하세요.</p>
+      <input type="text" id="new-semester-input" maxlength="16" placeholder="예: 2-여름" class="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" id="cancel-semester-modal" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">취소</button>
+        <button type="button" id="confirm-semester-modal" class="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700">추가하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Reset Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+      <h3 id="confirm-modal-title" class="text-base font-bold text-slate-900">확인</h3>
+      <p id="confirm-modal-desc" class="mt-1.5 text-xs leading-relaxed text-slate-600"></p>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" id="confirm-modal-cancel" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">취소</button>
+        <button type="button" id="confirm-modal-ok" class="rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-medium text-white opacity-0 shadow-lg transition-all duration-200"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'kr_gpa_calculator_v1';
+
+      const GRADE_SCALES = {
+        '4.5': [
+          { label: 'A+', point: 4.5 },
+          { label: 'A0', point: 4.0 },
+          { label: 'B+', point: 3.5 },
+          { label: 'B0', point: 3.0 },
+          { label: 'C+', point: 2.5 },
+          { label: 'C0', point: 2.0 },
+          { label: 'D+', point: 1.5 },
+          { label: 'D0', point: 1.0 },
+          { label: 'F', point: 0.0 },
+          { label: 'P', point: null },
+          { label: 'NP', point: null }
+        ],
+        '4.3': [
+          { label: 'A+', point: 4.3 },
+          { label: 'A0', point: 4.0 },
+          { label: 'A-', point: 3.7 },
+          { label: 'B+', point: 3.3 },
+          { label: 'B0', point: 3.0 },
+          { label: 'B-', point: 2.7 },
+          { label: 'C+', point: 2.3 },
+          { label: 'C0', point: 2.0 },
+          { label: 'C-', point: 1.7 },
+          { label: 'D+', point: 1.3 },
+          { label: 'D0', point: 1.0 },
+          { label: 'D-', point: 0.7 },
+          { label: 'F', point: 0.0 },
+          { label: 'P', point: null },
+          { label: 'NP', point: null }
+        ]
+      };
+
+      const DEFAULT_SEMESTERS = ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2', '4-1', '4-2'];
+
+      function createDefaultState() {
+        return {
+          scale: '4.5',
+          gradGoal: 130,
+          semesters: [...DEFAULT_SEMESTERS],
+          activeSemester: '1-1',
+          coursesBySemester: {
+            '1-1': [
+              { id: uid(), name: 'C프로그래밍', category: '전공', credits: 3, grade: 'A+' },
+              { id: uid(), name: '이산수학', category: '전공', credits: 3, grade: 'A0' },
+              { id: uid(), name: '대학글쓰기', category: '교양', credits: 2, grade: 'A+' },
+              { id: uid(), name: '미적분학 1', category: '교양', credits: 3, grade: 'B+' },
+              { id: uid(), name: '대학생활과 진로', category: '교양', credits: 1, grade: 'P' }
+            ],
+            '1-2': [
+              { id: uid(), name: '자료구조', category: '전공', credits: 3, grade: 'A+' },
+              { id: uid(), name: '컴퓨터구조', category: '전공', credits: 3, grade: 'B+' },
+              { id: uid(), name: '영어회화', category: '교양', credits: 2, grade: 'A0' },
+              { id: uid(), name: '현대사회와 윤리', category: '교양', credits: 3, grade: 'A+' }
+            ]
+          }
+        };
+      }
+
+      function uid() {
+        return 'c_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.semesters) && parsed.coursesBySemester) {
+              return parsed;
+            }
+          }
+        } catch (e) {
+          // Ignore storage access error
+        }
+        return createDefaultState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage access error
+        }
+      }
+
+      let state = loadState();
+      let gpaChart = null;
+      let pendingConfirmAction = null;
+
+      function getGradeMap(scale) {
+        const list = GRADE_SCALES[scale] || GRADE_SCALES['4.5'];
+        const map = {};
+        list.forEach((g) => {
+          map[g.label] = g.point;
+        });
+        return map;
+      }
+
+      function normalizeGradeForScale(grade, scale) {
+        const map = getGradeMap(scale);
+        if (grade in map) return grade;
+        if (grade.endsWith('-')) return grade[0] + '0';
+        return 'A0';
+      }
+
+      function calcStats(courses, scale) {
+        const map = getGradeMap(scale);
+        const initBucket = () => ({ gpaCredits: 0, gpaPoints: 0, earnedCredits: 0 });
+        const all = initBucket();
+        const byCat = {
+          '전공': initBucket(),
+          '교양': initBucket(),
+          '기타': initBucket()
+        };
+
+        (courses || []).forEach((course) => {
+          const cr = Number(course.credits) || 0;
+          if (cr <= 0) return;
+          const cat = byCat[course.category] ? course.category : '기타';
+          const gradeLabel = normalizeGradeForScale(course.grade, scale);
+          const pt = map[gradeLabel];
+
+          if (gradeLabel === 'P') {
+            all.earnedCredits += cr;
+            byCat[cat].earnedCredits += cr;
+          } else if (gradeLabel === 'NP') {
+            // Excluded from both earned and GPA
+          } else if (typeof pt === 'number') {
+            all.gpaCredits += cr;
+            all.gpaPoints += cr * pt;
+            byCat[cat].gpaCredits += cr;
+            byCat[cat].gpaPoints += cr * pt;
+            if (gradeLabel !== 'F') {
+              all.earnedCredits += cr;
+              byCat[cat].earnedCredits += cr;
+            }
+          }
+        });
+
+        const toGpa = (b) => (b.gpaCredits > 0 ? b.gpaPoints / b.gpaCredits : 0);
+
+        return {
+          all: { ...all, gpa: toGpa(all) },
+          '전공': { ...byCat['전공'], gpa: toGpa(byCat['전공']) },
+          '교양': { ...byCat['교양'], gpa: toGpa(byCat['교양']) },
+          '기타': { ...byCat['기타'], gpa: toGpa(byCat['기타']) }
+        };
+      }
+
+      function getAllCourses() {
+        const list = [];
+        state.semesters.forEach((sem) => {
+          const arr = state.coursesBySemester[sem] || [];
+          arr.forEach((c) => list.push(c));
+        });
+        return list;
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.remove('opacity-0', 'translate-y-4');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-4');
+          toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2200);
+      }
+
+      function openConfirmModal(title, desc, onConfirm) {
+        document.getElementById('confirm-modal-title').textContent = title;
+        document.getElementById('confirm-modal-desc').textContent = desc;
+        pendingConfirmAction = onConfirm;
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirmModal() {
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        pendingConfirmAction = null;
+      }
+
+      function renderScaleToggle() {
+        const btn45 = document.getElementById('scale-45-btn');
+        const btn43 = document.getElementById('scale-43-btn');
+        if (state.scale === '4.5') {
+          btn45.className = 'rounded-md bg-white px-2.5 py-1.5 font-semibold text-indigo-600 shadow-xs transition';
+          btn43.className = 'rounded-md px-2.5 py-1.5 text-slate-600 hover:text-slate-900 transition';
+        } else {
+          btn43.className = 'rounded-md bg-white px-2.5 py-1.5 font-semibold text-indigo-600 shadow-xs transition';
+          btn45.className = 'rounded-md px-2.5 py-1.5 text-slate-600 hover:text-slate-900 transition';
+        }
+        document.getElementById('max-scale-badge').textContent = '/ ' + Number(state.scale).toFixed(2);
+      }
+
+      function renderSummary() {
+        const overall = calcStats(getAllCourses(), state.scale);
+        const maxScale = Number(state.scale);
+
+        document.getElementById('total-gpa').textContent = overall.all.gpa.toFixed(2);
+        const pct = maxScale > 0 && overall.all.gpaCredits > 0 ? Math.round((overall.all.gpa / maxScale) * 100) : 0;
+        document.getElementById('total-gpa-pct').textContent = overall.all.gpaCredits > 0 ? `(${pct}%)` : '';
+        document.getElementById('total-credits-sub').textContent =
+          `이수 ${overall.all.earnedCredits}학점 (평점반영 ${overall.all.gpaCredits}학점)`;
+
+        document.getElementById('major-gpa').textContent = overall['전공'].gpa.toFixed(2);
+        document.getElementById('major-credits-sub').textContent =
+          `전공 이수 ${overall['전공'].earnedCredits}학점 (평점반영 ${overall['전공'].gpaCredits}학점)`;
+
+        document.getElementById('gen-gpa').textContent = overall['교양'].gpa.toFixed(2);
+        document.getElementById('gen-credits-sub').textContent =
+          `교양 이수 ${overall['교양'].earnedCredits}학점 (평점반영 ${overall['교양'].gpaCredits}학점)`;
+
+        const goal = Math.max(1, Number(state.gradGoal) || 130);
+        document.getElementById('grad-goal-input').value = goal;
+        const earned = overall.all.earnedCredits;
+        const gradPct = Math.min(100, Math.round((earned / goal) * 100));
+        document.getElementById('earned-total-text').innerHTML =
+          `${earned} <span class="text-sm font-medium text-slate-500">/ ${goal} 학점</span>`;
+        document.getElementById('grad-percent-text').textContent = `${gradPct}%`;
+        document.getElementById('grad-progress-bar').style.width = `${gradPct}%`;
+
+        // Breakdown bars
+        const totalEarnedForBar = Math.max(1, overall.all.earnedCredits);
+        ['전공', '교양', '기타'].forEach((cat) => {
+          const idKey = cat === '전공' ? 'major' : cat === '교양' ? 'gen' : 'etc';
+          const info = overall[cat];
+          document.getElementById(`breakdown-${idKey}`).textContent =
+            `${info.earnedCredits}학점 · 평점 ${info.gpa.toFixed(2)}`;
+          const widthPct = overall.all.earnedCredits > 0 ? Math.round((info.earnedCredits / totalEarnedForBar) * 100) : 0;
+          document.getElementById(`bar-${idKey}`).style.width = `${widthPct}%`;
+        });
+      }
+
+      function renderSemesterButtons() {
+        const container = document.getElementById('semester-buttons');
+        container.innerHTML = '';
+
+        state.semesters.forEach((sem) => {
+          const courses = state.coursesBySemester[sem] || [];
+          const stats = calcStats(courses, state.scale);
+          const isActive = sem === state.activeSemester;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.semester = sem;
+          btn.className = isActive
+            ? 'group inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition'
+            : 'group inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700';
+
+          const labelSpan = document.createElement('span');
+          labelSpan.textContent = sem;
+          btn.appendChild(labelSpan);
+
+          if (courses.length > 0) {
+            const badge = document.createElement('span');
+            badge.className = isActive
+              ? 'tabular-nums rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] font-bold text-white'
+              : 'tabular-nums rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200';
+            badge.textContent = stats.all.gpa.toFixed(2);
+            btn.appendChild(badge);
+          }
+
+          container.appendChild(btn);
+        });
+      }
+
+      function renderActiveSemesterCourses() {
+        const sem = state.activeSemester;
+        const courses = state.coursesBySemester[sem] || [];
+        const stats = calcStats(courses, state.scale);
+
+        document.getElementById('active-semester-title').textContent = `${sem} 학기`;
+        document.getElementById('active-semester-badge').textContent =
+          `평점 ${stats.all.gpa.toFixed(2)} (${stats.all.earnedCredits}학점)`;
+        document.getElementById('sem-major-gpa').textContent = stats['전공'].gpa.toFixed(2);
+        document.getElementById('sem-major-cr').textContent = stats['전공'].earnedCredits;
+        document.getElementById('sem-gen-gpa').textContent = stats['교양'].gpa.toFixed(2);
+        document.getElementById('sem-gen-cr').textContent = stats['교양'].earnedCredits;
+
+        const listEl = document.getElementById('course-list');
+        const emptyEl = document.getElementById('empty-course-state');
+        listEl.innerHTML = '';
+
+        if (courses.length === 0) {
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        const gradeOptions = GRADE_SCALES[state.scale] || GRADE_SCALES['4.5'];
+
+        courses.forEach((course) => {
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 transition hover:border-slate-300 sm:grid-cols-12 sm:items-center';
+          row.dataset.courseId = course.id;
+
+          // Course Name
+          const nameWrap = document.createElement('div');
+          nameWrap.className = 'sm:col-span-5';
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.value = course.name;
+          nameInput.placeholder = '과목명 입력 (예: 자료구조)';
+          nameInput.dataset.field = 'name';
+          nameInput.className = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none';
+          nameWrap.appendChild(nameInput);
+
+          // Category, Credits, Grade
+          const catWrap = document.createElement('div');
+          catWrap.className = 'grid grid-cols-3 gap-2 sm:col-span-6 sm:grid-cols-6';
+
+          const catSelect = document.createElement('select');
+          catSelect.dataset.field = 'category';
+          catSelect.className = 'col-span-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none sm:col-span-2';
+          ['전공', '교양', '기타'].forEach((optVal) => {
+            const opt = document.createElement('option');
+            opt.value = optVal;
+            opt.textContent = optVal;
+            if (course.category === optVal) opt.selected = true;
+            catSelect.appendChild(opt);
+          });
+
+          const crSelect = document.createElement('select');
+          crSelect.dataset.field = 'credits';
+          crSelect.className = 'col-span-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none sm:col-span-2';
+          [0.5, 1, 2, 3, 4, 5, 6].forEach((crVal) => {
+            const opt = document.createElement('option');
+            opt.value = String(crVal);
+            opt.textContent = `${crVal}학점`;
+            if (Number(course.credits) === crVal) opt.selected = true;
+            crSelect.appendChild(opt);
+          });
+
+          const grSelect = document.createElement('select');
+          grSelect.dataset.field = 'grade';
+          grSelect.className = 'col-span-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold text-indigo-700 focus:border-indigo-500 focus:outline-none sm:col-span-2';
+          const normalizedGrade = normalizeGradeForScale(course.grade, state.scale);
+          gradeOptions.forEach((g) => {
+            const opt = document.createElement('option');
+            opt.value = g.label;
+            opt.textContent = g.point !== null ? `${g.label} (${g.point.toFixed(1)})` : g.label;
+            if (normalizedGrade === g.label) opt.selected = true;
+            grSelect.appendChild(opt);
+          });
+
+          catWrap.appendChild(catSelect);
+          catWrap.appendChild(crSelect);
+          catWrap.appendChild(grSelect);
+
+          // Delete button
+          const delWrap = document.createElement('div');
+          delWrap.className = 'flex justify-end sm:col-span-1 sm:justify-center';
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.dataset.action = 'delete-course';
+          delBtn.setAttribute('aria-label', '과목 삭제');
+          delBtn.className = 'inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600';
+          delBtn.innerHTML = `<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>`;
+          delWrap.appendChild(delBtn);
+
+          row.appendChild(nameWrap);
+          row.appendChild(catWrap);
+          row.appendChild(delWrap);
+          listEl.appendChild(row);
+        });
+      }
+
+      function renderGradeReference() {
+        const list = GRADE_SCALES[state.scale] || GRADE_SCALES['4.5'];
+        document.getElementById('ref-scale-label').textContent = `${state.scale} 만점 기준`;
+        const grid = document.getElementById('grade-ref-grid');
+        grid.innerHTML = '';
+
+        list.forEach((g) => {
+          const item = document.createElement('div');
+          item.className = 'flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 border border-slate-100';
+          item.innerHTML = `<span class="font-bold text-slate-700">${g.label}</span><span class="tabular-nums text-slate-500">${g.point !== null ? g.point.toFixed(1) : '제외'}</span>`;
+          grid.appendChild(item);
+        });
+      }
+
+      function renderChart() {
+        const canvas = document.getElementById('gpa-chart');
+        if (!canvas || typeof Chart === 'undefined') return;
+
+        const labels = [];
+        const allData = [];
+        const majorData = [];
+
+        state.semesters.forEach((sem) => {
+          const courses = state.coursesBySemester[sem] || [];
+          if (courses.length === 0) return;
+          const s = calcStats(courses, state.scale);
+          labels.push(sem);
+          allData.push(s.all.gpaCredits > 0 ? Number(s.all.gpa.toFixed(2)) : null);
+          majorData.push(s['전공'].gpaCredits > 0 ? Number(s['전공'].gpa.toFixed(2)) : null);
+        });
+
+        const maxY = Number(state.scale);
+
+        if (gpaChart) {
+          gpaChart.data.labels = labels;
+          gpaChart.data.datasets[0].data = allData;
+          gpaChart.data.datasets[1].data = majorData;
+          gpaChart.options.scales.y.max = maxY;
+          gpaChart.update();
+          return;
+        }
+
+        gpaChart = new Chart(canvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: '전체 평점',
+                data: allData,
+                borderColor: '#4f46e5',
+                backgroundColor: 'rgba(79, 70, 229, 0.12)',
+                borderWidth: 2.5,
+                tension: 0.3,
+                fill: true,
+                pointRadius: 4,
+                pointBackgroundColor: '#4f46e5'
+              },
+              {
+                label: '전공 평점',
+                data: majorData,
+                borderColor: '#0ea5e9',
+                backgroundColor: 'transparent',
+                borderWidth: 2,
+                borderDash: [4, 4],
+                tension: 0.3,
+                pointRadius: 3.5,
+                pointBackgroundColor: '#0ea5e9'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { boxWidth: 10, font: { size: 11 } }
+              }
+            },
+            scales: {
+              y: {
+                min: 0,
+                max: maxY,
+                ticks: { stepSize: 0.5, font: { size: 11 } },
+                grid: { color: '#f1f5f9' }
+              },
+              x: {
+                ticks: { font: { size: 11 } },
+                grid: { display: false }
+              }
+            }
+          }
+        });
+      }
+
+      function renderAll() {
+        renderScaleToggle();
+        renderSummary();
+        renderSemesterButtons();
+        renderActiveSemesterCourses();
+        renderGradeReference();
+        renderChart();
+        saveState();
+      }
+
+      // Event Listeners
+      document.getElementById('scale-45-btn').addEventListener('click', () => {
+        if (state.scale !== '4.5') {
+          state.scale = '4.5';
+          renderAll();
+          showToast('4.5 만점 기준으로 변경되었습니다.');
+        }
+      });
+
+      document.getElementById('scale-43-btn').addEventListener('click', () => {
+        if (state.scale !== '4.3') {
+          state.scale = '4.3';
+          renderAll();
+          showToast('4.3 만점 기준으로 변경되었습니다.');
+        }
+      });
+
+      document.getElementById('grad-goal-input').addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        if (!isNaN(val) && val > 0 && val <= 300) {
+          state.gradGoal = val;
+          renderSummary();
+          saveState();
+        }
+      });
+
+      document.getElementById('semester-buttons').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-semester]');
+        if (!btn) return;
+        state.activeSemester = btn.dataset.semester;
+        renderSemesterButtons();
+        renderActiveSemesterCourses();
+        saveState();
+      });
+
+      document.getElementById('add-course-btn').addEventListener('click', () => {
+        const sem = state.activeSemester;
+        if (!state.coursesBySemester[sem]) {
+          state.coursesBySemester[sem] = [];
+        }
+        state.coursesBySemester[sem].push({
+          id: uid(),
+          name: '',
+          category: '전공',
+          credits: 3,
+          grade: 'A+'
+        });
+        renderAll();
+        const inputs = document.querySelectorAll('#course-list input[data-field="name"]');
+        if (inputs.length > 0) {
+          inputs[inputs.length - 1].focus();
+        }
+      });
+
+      document.getElementById('course-list').addEventListener('input', (e) => {
+        const row = e.target.closest('[data-course-id]');
+        if (!row) return;
+        const field = e.target.dataset.field;
+        if (!field) return;
+        const courses = state.coursesBySemester[state.activeSemester] || [];
+        const target = courses.find((c) => c.id === row.dataset.courseId);
+        if (!target) return;
+
+        target[field] = field === 'credits' ? Number(e.target.value) : e.target.value;
+        if (field === 'name') {
+          saveState();
+        } else {
+          renderSummary();
+          renderSemesterButtons();
+          renderActiveSemesterCourses();
+          renderChart();
+          saveState();
+        }
+      });
+
+      document.getElementById('course-list').addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-action="delete-course"]');
+        if (!delBtn) return;
+        const row = delBtn.closest('[data-course-id]');
+        if (!row) return;
+        const sem = state.activeSemester;
+        state.coursesBySemester[sem] = (state.coursesBySemester[sem] || []).filter(
+          (c) => c.id !== row.dataset.courseId
+        );
+        renderAll();
+      });
+
+      document.getElementById('clear-semester-btn').addEventListener('click', () => {
+        const sem = state.activeSemester;
+        if (!(state.coursesBySemester[sem] || []).length) return;
+        openConfirmModal(
+          `${sem} 학기 비우기`,
+          `${sem} 학기에 입력된 모든 과목을 삭제할까요?`,
+          () => {
+            state.coursesBySemester[sem] = [];
+            renderAll();
+            showToast(`${sem} 학기 과목이 모두 삭제되었습니다.`);
+          }
+        );
+      });
+
+      document.getElementById('reset-all-btn').addEventListener('click', () => {
+        openConfirmModal(
+          '전체 초기화',
+          '모든 학기 데이터를 비우고 기본 상태로 초기화할까요? (샘플 데이터 없이 빈 상태로 시작합니다)',
+          () => {
+            state = {
+              scale: state.scale,
+              gradGoal: 130,
+              semesters: [...DEFAULT_SEMESTERS],
+              activeSemester: '1-1',
+              coursesBySemester: {}
+            };
+            renderAll();
+            showToast('모든 데이터가 초기화되었습니다.');
+          }
+        );
+      });
+
+      // Add Semester Modal
+      const semModal = document.getElementById('semester-modal');
+      const semInput = document.getElementById('new-semester-input');
+
+      document.getElementById('add-semester-btn').addEventListener('click', () => {
+        semInput.value = '';
+        semModal.classList.remove('hidden');
+        semModal.classList.add('flex');
+        semInput.focus();
+      });
+
+      document.getElementById('cancel-semester-modal').addEventListener('click', () => {
+        semModal.classList.add('hidden');
+        semModal.classList.remove('flex');
+      });
+
+      document.getElementById('confirm-semester-modal').addEventListener('click', () => {
+        const name = semInput.value.trim();
+        if (!name) {
+          showToast('학기 이름을 입력해주세요.');
+          return;
+        }
+        if (state.semesters.includes(name)) {
+          state.activeSemester = name;
+          semModal.classList.add('hidden');
+          semModal.classList.remove('flex');
+          renderAll();
+          showToast(`이미 존재하는 ${name} 학기로 이동했습니다.`);
+          return;
+        }
+        state.semesters.push(name);
+        state.activeSemester = name;
+        semModal.classList.add('hidden');
+        semModal.classList.remove('flex');
+        renderAll();
+        showToast(`${name} 학기가 추가되었습니다.`);
+      });
+
+      semInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          document.getElementById('confirm-semester-modal').click();
+        }
+      });
+
+      // Confirm Modal Listeners
+      document.getElementById('confirm-modal-cancel').addEventListener('click', closeConfirmModal);
+      document.getElementById('confirm-modal-ok').addEventListener('click', () => {
+        if (typeof pendingConfirmAction === 'function') {
+          pendingConfirmAction();
+        }
+        closeConfirmModal();
+      });
+
+      // Export & Import JSON
+      document.getElementById('export-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'gpa-backup.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('학점 데이터가 JSON 파일로 저장되었습니다.');
+      });
+
+      document.getElementById('import-input').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (parsed && Array.isArray(parsed.semesters) && parsed.coursesBySemester) {
+              state = parsed;
+              renderAll();
+              showToast('백업 데이터를 불러왔습니다.');
+            } else {
+              showToast('올바른 학점 백업 파일이 아닙니다.');
+            }
+          } catch (err) {
+            showToast('파일을 읽는 중 오류가 발생했습니다.');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Initial render
+      window.addEventListener('DOMContentLoaded', renderAll);
+    })();
+  </script>
+</body>
+</html>
